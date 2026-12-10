@@ -13,7 +13,7 @@ Measure → Improve → Understand → Decide
 | Lesson | What to open | What you take away |
 |---|---|---|
 | 4.1 · Evaluating Media Quality | [Open the notebook](code/nb-media-quality.ipynb) on your laptop. It includes saved pictures and judge verdicts from Module 3. | Your agreement with the filmed checkpoint on its original brief and a separate sample’s pass rate. Optional fresh reviews measure agreement on content and reference style. |
-| 4.2 · Fine-Tuning for Consistent Style (optional) | [Open the notebook](code/nb-style-tuning.ipynb) to inspect a real Spot run. The adapter returned four unchanged pictures. The [GPU recipe](02-fine-tune-style.md) lets you run your own experiment and checks for a weight update before rendering. | A local decision from paired images and measured rendering cost. Use human style and brief marks for changed outputs. |
+| 4.2 · Fine-Tuning for Consistent Style (optional) | Inspect four before-and-after pairs from a Spot H100 that trained a style adapter. [Open the notebook](code/nb-style-tuning.ipynb) · [Run your own experiment](02-fine-tune-style.md) | Decide whether the style gain is worth shipping. The recorded adapter changed every picture, missed requested details and used 29% more rendering time against a 20% limit. |
 
 The examples build on [the 2.4 image judge](../02-multi-agent-media-workflows/04-judge-loop.md), [batch run limits](../03-batch-media-generation-at-scale/04-run-limits.md) and [GPU cost measurements](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md). Bring your own pictures and reviews when you want to measure your own run.
 

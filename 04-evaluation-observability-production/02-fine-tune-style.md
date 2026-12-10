@@ -26,6 +26,21 @@ Give each output two independent yes/no marks:
 
 Before the Job, choose the most extra **rendering cost** you would pay. The notebook starts with a policy of at most 20% above the base. Both versions use the same GPU in the same Job. At one hourly rate, comparing the time spent generating the same four pictures gives the rendering cost ratio. Training is a separate, one-time expense.
 
+## Decide whether to keep the adapter
+
+The notebook opens the recorded comparison unless you have fetched your own run. One Spot H100 trained the adapter in full precision (FP32). All 120 training steps had finite loss values, the saved adapter contained a weight update, and all four held-out pictures changed. [Recorded run evidence](data/style/example-run/)
+
+| Pair | What to inspect |
+|---|---|
+| Telescope | Count the three tripod legs in both versions. The tuned tube has simpler highlights, though it still looks shaded compared with the reference teapot. |
+| Watering can | Both cans have a long spout and a small loop. The tuned version also has a large handle that opens into a floating arc. |
+| Mittens | The tuned pair has broader shapes and fewer markings, the clearest move toward the reference. Both pictures omit the cord joining the mittens. |
+| Steam train | Both have a smokestack. Count five visible wheels despite the request for three, and inspect the signature-like mark in the lower-right corner of each picture. |
+
+**Keep the base model for this workload.** The visual gains were uneven, and neither the mittens nor the train recovered the missing brief details. After warm-up, rendering the four briefs took 2.577 seconds with the base model and 3.324 seconds with the adapter. At the same hourly rate, that is about **29% more rendering cost**, above the 20% limit. That measurement alone settles the release decision even if reviewers disagree about the style. [Recorded timings](data/style/example-run/timings.json)
+
+For your own run, use the notebook's score sheet to record which pictures pass style and brief. To keep an adapter, more pictures must match the reference style, every brief passed by the base must still pass, at least one tuned picture must pass both checks, and rendering must stay within the limit. The decision cell writes `gate.json` in your run folder. Four briefs test these four requests. Add representative cases before drawing a conclusion about a larger workload.
+
 ## Train and render on one Spot GPU
 
 The recipe uses the same pinned Sana image model as the course. Read the model card and its intended-use notes before supplying your own data or adapting this exercise for a product. Check that you can use every training image for this purpose. [Pinned Sana model card](https://huggingface.co/Efficient-Large-Model/Sana_1600M_1024px_diffusers/blob/ac0da2ff55fbe434795be0dce883042e4d49e2fc/README.md)
@@ -54,22 +69,14 @@ Check the Spot rate for that project. When you are ready, submit **one Spot H100
 uv run python style_job.py submit --bucket "$BUCKET" --image "$IMAGE" --run-id "$RUN_ID"
 ```
 
-The updated Job runs the Sana LoRA trainer and checks that its weights contain an update before spending GPU time on rendering. A zero-update adapter stops the Job at that check. After this check passes, it renders the held-out briefs with the base model and with the adapter, and saves both sets of pictures and the elapsed times. Follow the Job ID in the Nebius Jobs console. A successful Job exits by itself. If you stop the experiment early, cancel the Job in the console. After it completes, fetch the evidence into the folder the notebook reads:
+The Job runs the Sana LoRA trainer in FP32 and checks its saved weights before rendering. A zero-update adapter stops the Job at that check. After this check passes, it renders the held-out briefs with the base model and with the adapter, and saves both sets of pictures and the elapsed times. Follow the Job ID in the Nebius Jobs console. A successful Job exits by itself. If you stop the experiment early, cancel the Job in the console. After it completes, fetch the evidence into the folder the notebook reads:
 
 ```bash
 uv run python style_job.py fetch --bucket "$BUCKET" --run-id "$RUN_ID" \
   --out "../../runs/04-evaluation-observability-production/$RUN_ID"
 ```
 
-## Decide whether to keep the adapter
-
-The notebook uses your fetched run first. Otherwise, it opens the recorded comparison. In that run, all four base/tuned PNG pairs are byte-identical. Inspect the pairs and run the decision cell: it rejects the adapter immediately because its outputs could not have improved. It also shows the measured base and tuned render times and their cost ratio. No human marks are needed for this result. The recorded worker rendered before checking the adapter weights.
-
-When at least one pair differs, view each base/tuned pair alongside its brief. Enter your marks in the `style_scores.csv` printed by the notebook, save and rerun the decision cell. Each comparison has a separate score sheet under your chosen run name. The decision cell writes `gate.json` there and leaves the source images and timings intact.
-
-Keep the adapter only if more pictures match the reference style, every brief the base satisfied still passes with the adapter, at least one tuned picture passes **both** style and brief, and the rendering cost is within your limit. Check the count of usable pictures alongside the separate style and brief totals. Even when more pictures match the style, the adapter fails if every tuned picture misses at least one of the two checks. Missing pictures or timings leave the decision open. A changed comparison also needs human marks. A rejected adapter is a useful outcome: you can name the exact brief or limit that ruled it out.
-
-The report shows training and rendering separately. If you enter the observed GPU quote, it also estimates the GPU cost of those measured stages. Startup, model loading outside the measured stages, storage and transfer can add to your bill. Four briefs give you a release check for this small set. Add representative briefs before drawing a conclusion about a larger workload.
+Reopen the notebook with your run name. For changed pairs, save your marks in the `style_scores.csv` it prints and rerun the decision cell. Enter the observed GPU quote if you want estimates for the measured training and rendering stages. Startup, model loading outside those stages, storage and transfer can add to your bill.
 
 **Practice.** Find one test case where style and brief could score differently. Record what you saw. If you change the training data, keep the same held-out cases and policy for the next comparison. In 4.3 you can inspect where individual images in a batch spent time and money.
 

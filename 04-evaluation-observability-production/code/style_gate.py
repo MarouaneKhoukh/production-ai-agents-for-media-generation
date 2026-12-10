@@ -16,6 +16,29 @@ def find_comparison(run_dir, bundled):
     return bundled if (bundled / "timings.json").is_file() else run_dir
 
 
+def recorded_review(evidence, bundled, cases, reference):
+    """Show the course review only for the pictures, briefs and style reference it describes."""
+    receipt = bundled / "validation.json"
+    manifest = bundled / "heldout.json"
+    if evidence != bundled or not receipt.is_file() or not manifest.is_file():
+        return None
+    review = json.loads(receipt.read_text())
+    if not review.get("pair_notes") or json.loads(manifest.read_text()) != cases:
+        return None
+    if not reference.is_file() or hashlib.sha256(reference.read_bytes()).hexdigest() != review.get(
+        "reference_sha256"
+    ):
+        return None
+    for case in cases:
+        key = case["id"]
+        for version in ("base", "tuned"):
+            path = evidence / version / f"{key}.png"
+            expected = review.get("png_sha256", {}).get(key, {}).get(version)
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                return None
+    return review
+
+
 def comparison_fingerprint(evidence, cases, reference):
     ids = [case["id"] for case in cases]
     if (
@@ -62,7 +85,7 @@ def prepare_scores(run_dir, cases, evidence, reference):
 
 
 def evaluate_style(run_dir, cases, max_cost_ratio, gpu_usd_per_hour=None, *, evidence, reference):
-    """Reject a no-change run from the files. Score distinct outputs before deciding."""
+    """Use measured timing, paired pictures and any completed visual scores."""
     if not math.isfinite(max_cost_ratio) or max_cost_ratio <= 0:
         raise ValueError("The maximum rendering cost ratio must be positive and finite.")
     if gpu_usd_per_hour is not None and (
@@ -131,22 +154,34 @@ def evaluate_style(run_dir, cases, max_cost_ratio, gpu_usd_per_hour=None, *, evi
         )
         return report
 
+    if not checks["within_render_cost_limit"]:
+        report.update(
+            decision="reject",
+            reason=f"Rendering used {cost_ratio:.3f}× the base GPU time, "
+            f"above the {max_cost_ratio:.2f}× release limit.",
+        )
+
     path = run_dir / "scores" / identity / "style_scores.csv" if identity else None
     rows = []
     if path is not None and path.is_file():
         with path.open(newline="") as source:
             rows = list(csv.DictReader(source))
+    missing_scores = []
     if sorted(row.get("id", "") for row in rows) != sorted(ids):
-        missing.append("The score sheet needs one row per held-out ID.")
+        missing_scores.append("The score sheet needs one row per held-out ID.")
     scores = {}
     for row in rows:
         values = {name: (row.get(name) or "").strip().lower() for name in SCORES}
         blanks = [name for name, value in values.items() if value not in {"yes", "no"}]
         if blanks:
-            missing.append(f"{row.get('id', '?')} needs yes/no for {', '.join(blanks)}.")
+            missing_scores.append(f"{row.get('id', '?')} needs yes/no for {', '.join(blanks)}.")
         scores[row.get("id")] = {name: value == "yes" for name, value in values.items()}
 
-    if missing:
+    if missing_scores:
+        if report["decision"] == "reject":
+            report["unscored"] = missing_scores
+        else:
+            missing.extend(missing_scores)
         return report
 
     totals = {name: sum(row[name] for row in scores.values()) for name in SCORES}

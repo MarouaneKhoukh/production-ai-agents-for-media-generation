@@ -8,21 +8,21 @@
     "mittens",
     "steam-train"
   ],
-  "train_seconds": 48.543298263,
-  "base_seconds": 2.5620421600000896,
-  "tuned_seconds": 3.1637626989999603,
+  "train_seconds": 48.775925478999966,
+  "base_seconds": 2.5772336780000273,
+  "tuned_seconds": 3.3242621990000316,
   "render_seconds": {
     "base": {
-      "telescope": 0.6412421380000524,
-      "watering-can": 0.639863857000023,
-      "mittens": 0.6410213460000023,
-      "steam-train": 0.6399148190000119
+      "telescope": 0.6421694509999725,
+      "watering-can": 0.6450512380000077,
+      "mittens": 0.644991014000027,
+      "steam-train": 0.6450219750000201
     },
     "tuned": {
-      "telescope": 0.7924276539999937,
-      "watering-can": 0.7824442500000259,
-      "mittens": 0.7939262749999898,
-      "steam-train": 0.7949645199999509
+      "telescope": 0.838356535999992,
+      "watering-can": 0.8286333530000434,
+      "mittens": 0.8243374660000313,
+      "steam-train": 0.8329348439999649
     }
   }
 }
