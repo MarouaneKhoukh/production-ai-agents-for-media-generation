@@ -1,0 +1,28 @@
+{
+  "model": "Efficient-Large-Model/Sana_1600M_1024px_diffusers",
+  "revision": "ac0da2ff55fbe434795be0dce883042e4d49e2fc",
+  "training_steps": 120,
+  "ids": [
+    "telescope",
+    "watering-can",
+    "mittens",
+    "steam-train"
+  ],
+  "train_seconds": 48.543298263,
+  "base_seconds": 2.5620421600000896,
+  "tuned_seconds": 3.1637626989999603,
+  "render_seconds": {
+    "base": {
+      "telescope": 0.6412421380000524,
+      "watering-can": 0.639863857000023,
+      "mittens": 0.6410213460000023,
+      "steam-train": 0.6399148190000119
+    },
+    "tuned": {
+      "telescope": 0.7924276539999937,
+      "watering-can": 0.7824442500000259,
+      "mittens": 0.7939262749999898,
+      "steam-train": 0.7949645199999509
+    }
+  }
+}

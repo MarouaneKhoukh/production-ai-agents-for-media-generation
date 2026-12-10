@@ -7,7 +7,7 @@ next_url: 03-tracing-mlflow.md
 
 Would you change your production image model for a better-looking picture? A telescope that matches the art direction still fails the order if its tripod is missing. In this lesson you train a small set of extra weights called a **LoRA adapter**, switch those weights on and off, and decide whether to keep them. The original model stays available as your baseline.
 
-Start with the [style comparison notebook](code/nb-style-tuning.ipynb). The original course illustrations and four held-out briefs are included. You can try the scoring exercise locally as soon as you open it. Training and producing real comparisons require a paid GPU Job. From the course repository root:
+Start with the [style comparison notebook](code/nb-style-tuning.ipynb). It includes the original illustrations, four held-out briefs, and eight PNGs with timings from a real Spot Job. Run the notebook locally to inspect the pairs and reproduce the decision. A fresh training run requires a paid GPU Job. From the course repository root:
 
 ```bash
 uv run --extra notebooks jupyter lab 04-evaluation-observability-production/code/nb-style-tuning.ipynb
@@ -54,7 +54,7 @@ Check the Spot rate for that project. When you are ready, submit **one Spot H100
 uv run python style_job.py submit --bucket "$BUCKET" --image "$IMAGE" --run-id "$RUN_ID"
 ```
 
-The Job runs the Sana LoRA trainer, renders the held-out briefs with the base model and with the adapter, and saves both sets of pictures and the elapsed times. Follow the Job ID in the Nebius Jobs console. A successful Job exits by itself. If you stop the experiment early, cancel the Job in the console. After it completes, fetch the evidence into the folder the notebook reads:
+The updated Job runs the Sana LoRA trainer and checks that its weights contain an update before spending GPU time on rendering. A zero-update adapter stops the Job at that check. After this check passes, it renders the held-out briefs with the base model and with the adapter, and saves both sets of pictures and the elapsed times. Follow the Job ID in the Nebius Jobs console. A successful Job exits by itself. If you stop the experiment early, cancel the Job in the console. After it completes, fetch the evidence into the folder the notebook reads:
 
 ```bash
 uv run python style_job.py fetch --bucket "$BUCKET" --run-id "$RUN_ID" \
@@ -63,9 +63,11 @@ uv run python style_job.py fetch --bucket "$BUCKET" --run-id "$RUN_ID" \
 
 ## Decide whether to keep the adapter
 
-The notebook uses a fetched run first. When a recorded comparison is included, you can score it locally without starting a Job. View each base/tuned pair alongside its brief. Enter your marks in the `style_scores.csv` printed by the notebook, save and rerun the decision cell. Each comparison has a separate score sheet under your chosen run name. The decision cell writes `gate.json` there and leaves the source images and timings intact.
+The notebook uses your fetched run first. Otherwise, it opens the recorded comparison. In that run, all four base/tuned PNG pairs are byte-identical. Inspect the pairs and run the decision cell: it rejects the adapter immediately because its outputs could not have improved. It also shows the measured base and tuned render times and their cost ratio. No human marks are needed for this result. The recorded worker rendered before checking the adapter weights.
 
-Keep the adapter only if more pictures match the reference style, every brief the base satisfied still passes with the adapter, at least one tuned picture passes **both** style and brief, and the rendering cost is within your limit. Check the count of usable pictures alongside the separate style and brief totals. Even when more pictures match the style, the adapter fails if every tuned picture misses at least one of the two checks. A missing picture, score or timing leaves the decision open. A rejected adapter is a useful outcome: you can name the exact brief or limit that ruled it out.
+When at least one pair differs, view each base/tuned pair alongside its brief. Enter your marks in the `style_scores.csv` printed by the notebook, save and rerun the decision cell. Each comparison has a separate score sheet under your chosen run name. The decision cell writes `gate.json` there and leaves the source images and timings intact.
+
+Keep the adapter only if more pictures match the reference style, every brief the base satisfied still passes with the adapter, at least one tuned picture passes **both** style and brief, and the rendering cost is within your limit. Check the count of usable pictures alongside the separate style and brief totals. Even when more pictures match the style, the adapter fails if every tuned picture misses at least one of the two checks. Missing pictures or timings leave the decision open. A changed comparison also needs human marks. A rejected adapter is a useful outcome: you can name the exact brief or limit that ruled it out.
 
 The report shows training and rendering separately. If you enter the observed GPU quote, it also estimates the GPU cost of those measured stages. Startup, model loading outside the measured stages, storage and transfer can add to your bill. Four briefs give you a release check for this small set. Add representative briefs before drawing a conclusion about a larger workload.
 

@@ -32,6 +32,7 @@ def heldout_cases(path):
 
 def train(model_dir, dataset, output):
     # The upstream trainer reads the local imagefolder and its per-image captions.
+    # Load the course's fp16 weight files, then train in FP32 to avoid overflow.
     # fmt: off
     subprocess.run([
         sys.executable, "/app/train_dreambooth_lora_sana.py",
@@ -51,11 +52,29 @@ def train(model_dir, dataset, output):
         "--learning_rate", "0.0001",
         "--lr_scheduler", "constant",
         "--lr_warmup_steps", "0",
-        "--mixed_precision", "fp16",
+        "--mixed_precision", "no",
         "--gradient_checkpointing",
         "--seed", "7",
     ], check=True)
     # fmt: on
+
+
+def validate_adapter(path):
+    import torch
+    from safetensors.torch import load_file
+
+    weights = load_file(path)
+    for name, weight in weights.items():
+        if not torch.isfinite(weight).all():
+            raise ValueError(f"Training produced nonfinite adapter weights in {name}.")
+
+    # A LoRA layer changes the model by B @ A. B starts at zero.
+    for name, layer_b in weights.items():
+        if name.endswith(".lora_B.weight") and torch.count_nonzero(layer_b):
+            layer_a = weights[name.removesuffix(".lora_B.weight") + ".lora_A.weight"]
+            if torch.count_nonzero(layer_b.float() @ layer_a.float()):
+                return
+    raise ValueError("Training produced no change to the base model's weights.")
 
 
 def render(pipeline, cases, destination, spec):
@@ -98,6 +117,7 @@ def run(run_folder):
         start = perf_counter()
         train(model_dir, train_dir, output)
         train_seconds = perf_counter() - start
+        validate_adapter(output / ADAPTER)
 
         # The bucket mount supports simple writes. Keep trainer checkpoints on local disk.
         (run_folder / "adapter").mkdir(exist_ok=True)

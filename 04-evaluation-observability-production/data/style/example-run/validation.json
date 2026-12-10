@@ -1,0 +1,23 @@
+{
+  "run": "validation-20261210-02",
+  "date": "2026-12-10",
+  "gpu": "1 × H100 SXM, Spot",
+  "training_mixed_precision": "fp16",
+  "status": "COMPLETED",
+  "created_at": "2026-12-10T18:27:09.473474Z",
+  "started_at": "2026-12-10T18:30:37.531878262Z",
+  "finished_at": "2026-12-10T18:34:27.684170059Z",
+  "observed_gpu_usd_per_hour": "2.37",
+  "container_manifest": "sha256:50e89fcd0b87ff27d53f6887814253cc5e825fa36bd0384edb917df34286bc77",
+  "adapter_sha256": "9a584845590cbc6d8226dc3e6ada5292870e81dd6aea4485bedd13fa675ba438",
+  "training_steps_with_logs": 120,
+  "steps_with_nonfinite_loss": 120,
+  "lora_b_matrices": 120,
+  "nonzero_lora_b_matrices": 0,
+  "identical_base_and_tuned_png_sha256": {
+    "mittens": "f403e9725d40bb551adeee09391f02faec228a09af00075bf8cd7c3051befc8e",
+    "steam-train": "07a93d9e0c78a96130a44f9ceebf58dc74e59727f8f9fbe9b86bbfa0aacde70d",
+    "telescope": "50824a8430492c8a9748def08d418aef4ae5242ae10f59a5c6c79de42e559fde",
+    "watering-can": "5d9df79b2254b20ff82d46096ffc6fab32fa8d271ad09d2f72d237cb7ad32e0e"
+  }
+}

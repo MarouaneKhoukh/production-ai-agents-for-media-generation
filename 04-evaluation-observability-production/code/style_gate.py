@@ -1,4 +1,4 @@
-"""Compare paired Sana renders after a person scores the held-out briefs."""
+"""Check paired Sana renders for a change, then use human marks to assess that change."""
 
 import csv
 import hashlib
@@ -34,11 +34,22 @@ def comparison_fingerprint(evidence, cases, reference):
     return fingerprint.hexdigest()
 
 
+def identical_pairs(evidence, ids):
+    """IDs whose base and tuned PNGs have exactly the same bytes."""
+    return [
+        key
+        for key in ids
+        if (evidence / "base" / f"{key}.png").read_bytes()
+        == (evidence / "tuned" / f"{key}.png").read_bytes()
+    ]
+
+
 def prepare_scores(run_dir, cases, evidence, reference):
     """Start a new sheet only for a complete set of pictures, preserve previous marks."""
     run_dir.mkdir(parents=True, exist_ok=True)
     identity = comparison_fingerprint(evidence, cases, reference)
-    if identity is None:
+    ids = [case["id"] for case in cases]
+    if identity is None or identical_pairs(evidence, ids) == ids:
         return None
     path = run_dir / "scores" / identity / "style_scores.csv"
     if not path.exists():
@@ -51,7 +62,7 @@ def prepare_scores(run_dir, cases, evidence, reference):
 
 
 def evaluate_style(run_dir, cases, max_cost_ratio, gpu_usd_per_hour=None, *, evidence, reference):
-    """A missing image, score or measurement leaves the release decision open."""
+    """Reject a no-change run from the files. Score distinct outputs before deciding."""
     if not math.isfinite(max_cost_ratio) or max_cost_ratio <= 0:
         raise ValueError("The maximum rendering cost ratio must be positive and finite.")
     if gpu_usd_per_hour is not None and (
@@ -78,6 +89,48 @@ def evaluate_style(run_dir, cases, max_cost_ratio, gpu_usd_per_hour=None, *, evi
         if absent:
             missing.append(f"Missing {version} images: {', '.join(absent)}")
 
+    path = evidence / "timings.json"
+    timings = json.loads(path.read_text()) if path.exists() else {}
+    if timings.get("ids") != ids:
+        missing.append("The timing report must cover the same held-out IDs in the same order.")
+    for name in ("base_seconds", "tuned_seconds", "train_seconds"):
+        value = timings.get(name)
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            missing.append(f"Need positive measured {name} in timings.json.")
+    if identity is None and not reference.is_file():
+        missing.append("The style reference is missing.")
+    if missing:
+        return report
+
+    same = identical_pairs(evidence, ids)
+    cost_ratio = timings["tuned_seconds"] / timings["base_seconds"]
+    checks = {
+        "changed_at_least_one_picture": len(same) < len(ids),
+        "within_render_cost_limit": cost_ratio <= max_cost_ratio,
+    }
+    report.update(
+        identical_pair_ids=same,
+        checks=checks,
+        render_cost_ratio=cost_ratio,
+        cost_basis="Generation time at the same hourly GPU price; excludes model load and storage.",
+        train_seconds=timings["train_seconds"],
+        base_seconds=timings["base_seconds"],
+        tuned_seconds=timings["tuned_seconds"],
+    )
+    if gpu_usd_per_hour is not None:
+        report["gpu_usd_per_hour"] = gpu_usd_per_hour
+        report["estimated_gpu_usd"] = {
+            step: timings[f"{step}_seconds"] * gpu_usd_per_hour / 3600
+            for step in ("train", "base", "tuned")
+        }
+    if not checks["changed_at_least_one_picture"]:
+        report.update(
+            decision="reject",
+            reason=f"All {len(ids)} base/tuned PNG pairs are byte-identical. "
+            "The adapter changed none of the held-out pictures, so it cannot improve their style.",
+        )
+        return report
+
     path = run_dir / "scores" / identity / "style_scores.csv" if identity else None
     rows = []
     if path is not None and path.is_file():
@@ -93,14 +146,6 @@ def evaluate_style(run_dir, cases, max_cost_ratio, gpu_usd_per_hour=None, *, evi
             missing.append(f"{row.get('id', '?')} needs yes/no for {', '.join(blanks)}.")
         scores[row.get("id")] = {name: value == "yes" for name, value in values.items()}
 
-    path = evidence / "timings.json"
-    timings = json.loads(path.read_text()) if path.exists() else {}
-    if timings.get("ids") != ids:
-        missing.append("The timing report must cover the same held-out IDs in the same order.")
-    for name in ("base_seconds", "tuned_seconds", "train_seconds"):
-        value = timings.get(name)
-        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
-            missing.append(f"Need positive measured {name} in timings.json.")
     if missing:
         return report
 
@@ -112,29 +157,15 @@ def evaluate_style(run_dir, cases, max_cost_ratio, gpu_usd_per_hour=None, *, evi
     lost_briefs = [
         key for key in ids if scores[key]["base_brief"] and not scores[key]["tuned_brief"]
     ]
-    cost_ratio = timings["tuned_seconds"] / timings["base_seconds"]
-    checks = {
-        "more_style_matches": totals["tuned_style"] > totals["base_style"],
-        "kept_briefs": not lost_briefs,
-        "has_usable_tuned_picture": usable["tuned"] > 0,
-        "within_render_cost_limit": cost_ratio <= max_cost_ratio,
-    }
+    checks.update(
+        more_style_matches=totals["tuned_style"] > totals["base_style"],
+        kept_briefs=not lost_briefs,
+        has_usable_tuned_picture=usable["tuned"] > 0,
+    )
     report.update(
         decision="keep" if all(checks.values()) else "reject",
-        checks=checks,
         yes_counts=totals,
         usable_pictures=usable,
         lost_briefs=lost_briefs,
-        render_cost_ratio=cost_ratio,
-        cost_basis="Generation time at the same hourly GPU price; excludes model load and storage.",
-        train_seconds=timings["train_seconds"],
-        base_seconds=timings["base_seconds"],
-        tuned_seconds=timings["tuned_seconds"],
     )
-    if gpu_usd_per_hour is not None:
-        report["gpu_usd_per_hour"] = gpu_usd_per_hour
-        report["estimated_gpu_usd"] = {
-            step: timings[f"{step}_seconds"] * gpu_usd_per_hour / 3600
-            for step in ("train", "base", "tuned")
-        }
     return report
