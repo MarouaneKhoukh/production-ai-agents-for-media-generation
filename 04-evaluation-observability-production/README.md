@@ -8,14 +8,14 @@ Welcome to Module 4 of Production AI Agents for Generative Media! This week we m
 
 Measure → Improve → Understand → Decide
 
-> [!NOTE]
-> **Updated 13 Nov 2026.** This lesson plan replaces the earlier outline. Lessons may still change before the module starts.
+## Start here
 
-> [!NOTE]
-> This module builds on Modules 1 to 3: the cost terms from [1.5](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md), the judge and rubric v1 from [2.5](../02-multi-agent-media-workflows/05-judge-loop.md), the run limits and run summary from [3.4](../03-batch-media-generation-at-scale/04-run-limits.md), and your Homework 3 run folder (`events.jsonl`, `metrics.json`, `summary.json`, `items/`, `dead_letter.jsonl`). If you skipped Homework 3, use the reference run published on Mon 14 Dec.
+| Lesson | What to open | What you take away |
+|---|---|---|
+| 4.1 · Evaluating Media Quality | [Open the notebook](code/nb-media-quality.ipynb) on your laptop. It includes saved pictures and judge verdicts from Module 3. | Your agreement with the filmed checkpoint on its original brief and a separate sample’s pass rate. Optional fresh reviews measure agreement on content and reference style. |
+| 4.2 · Fine-Tuning for Consistent Style (optional) | [Open the notebook](code/nb-style-tuning.ipynb) to practise the decision locally. The [GPU recipe](02-fine-tune-style.md) trains a style adapter and generates paired images in one paid Spot Job. | A decision about the adapter based on style, the requested details and rendering cost. |
 
-> [!WARNING]
-> 4.1 and 4.4 read existing run folders. 4.3 traces a 10-record run. 4.2 is optional and is the most expensive lesson in this module: it trains a LoRA and generates the golden set with the base and the tuned model. Set a `--timeout` on every Job and stop your Endpoints when you finish.
+The examples build on [the 2.4 image judge](../02-multi-agent-media-workflows/04-judge-loop.md), [batch run limits](../03-batch-media-generation-at-scale/04-run-limits.md) and [GPU cost measurements](../01-consistent-media-generation-on-serverless-gpus/05-measuring-costs.md). Bring your own pictures and reviews when you want to measure your own run.
 
 * Video Link (Coming Soon)
 * Slides (Coming Soon)
@@ -28,12 +28,12 @@ Measure → Improve → Understand → Decide
 
 By the end of this module, you will be able to:
 
-* Extend the 2.5 rubric with a style check, build a golden set with human labels, compare the judge's verdicts with those labels, and set a quality baseline for a run
+* Extend the 2.4 rubric with a style check, build a golden set with human labels, compare the judge's verdicts with those labels, and set a quality baseline for a run
 * Optional: train a LoRA for a consistent style and keep it only if it passes a regression gate on style, prompt adherence and cost
 * Trace a media-generation run with MLflow and compute success rate, p95 time per asset and cost per accepted asset
 * Set a per-run SLO, check a run against it, review interruption recovery, safety, permissions, model licences and AI-content marking, and make a go/no-go call
 
-Default path for the whole module: your Homework 3 run folder as input (or the reference run), the 2.5 judge with a pinned model, the prepared golden set, and MLflow running locally for traces. Each lesson writes its output to `runs/04-evaluation-observability-production/<run_id>/` and leaves your Homework 3 run folder unchanged: `labels.csv` and `evals.json` (4.1), `gate.json` (4.2), `trace_metrics.json` (4.3), `slo.md` and `readiness.md` (4.4). 4.4 also writes into your capstone brief.
+4.1 writes your labels and baseline to `labels.csv` and `evals.json`. 4.2 writes the adapter decision to `gate.json`. In 4.3 you trace a finished run in MLflow and produce `trace_metrics.json`. In 4.4 you use the run metrics and your judge agreement to support the release decision in `slo.md` and `readiness.md`. You can go straight from 4.1 to 4.3.
 
 ## Lessons
 
@@ -45,21 +45,6 @@ Default path for the whole module: your Homework 3 run folder as input (or the r
 ## Capstone Step
 
 Module 4 has no homework. Apply it in your capstone: a golden set with human labels and a quality baseline (4.1), and an SLO with a pass/fail check, the readiness checklist and your go/no-go call (4.4). The capstone brief is published with this module. See [projects](../projects).
-
-## Module structure (proposed)
-
-One page per lesson at the module root, all code flat in `code/`, images in `images/`.
-
-```text
-04-evaluation-observability-production/
-├── README.md                       # lessons index
-├── 01-evaluating-media-quality.md
-├── 02-fine-tune-style.md
-├── 03-tracing-mlflow.md
-├── 04-production-readiness.md
-├── images/
-└── code/                           # lesson code, filled in as each lesson is built
-```
 
 # Community Notes
 
